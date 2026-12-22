@@ -74,4 +74,27 @@ public class JwtService {
                 .parseSignedClaims(token)
                 .getPayload();
     }
+
+    public String generateAnonymousToken() {
+        long now = System.currentTimeMillis();
+
+        return Jwts.builder()
+                .claim("tokenType", "ANONYMOUS")
+                .subject("anonymous-" + java.util.UUID.randomUUID())
+                .issuedAt(new Date(now))
+                .expiration(new Date(now + 30 * 60 * 1000))
+                .signWith(signingKey)
+                .compact();
+    }
+
+    public boolean isAnonymousToken(String token) {
+        try {
+            Claims claims = extractAllClaims(token);
+            return "ANONYMOUS".equals(claims.get("tokenType", String.class))
+                    && claims.getSubject() != null
+                    && !claims.getExpiration().before(new Date());
+        } catch (JwtException | IllegalArgumentException ex) {
+            return false;
+        }
+    }
 }

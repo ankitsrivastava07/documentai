@@ -64,6 +64,7 @@ public class SecurityConfig {
 
                         // Health and Swagger
                         .requestMatchers(
+                                "/error",
                                 "/actuator/health",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
@@ -75,10 +76,13 @@ public class SecurityConfig {
                                 "/",
                                 "/index.html",
                                 "/favicon.ico",
+                                "/home.html",
                                 "/css/**",
                                 "/js/**",
                                 "/images/**"
                         ).permitAll()
+                        .requestMatchers("/api/auth/anonymous")
+                        .permitAll()
 
                         // Login and Registration
                         .requestMatchers(

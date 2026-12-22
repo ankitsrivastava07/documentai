@@ -59,37 +59,75 @@ public class DocumentService {
      * 1. Upload lifecycle: stores initial metadata in MongoDB, uploads file to S3,
      * and marks status as UPLOADED (awaiting S3 event notification).
      */
-    public ApiResponse save(MultipartFile file,
-                            HttpServletRequest request) {
 
-        fileValidationService.validateFile(file);
+    public ApiResponse save(MultipartFile file, HttpServletRequest request) {
+
         log.info("save file");
+
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Uploaded file must not be empty");
         }
 
-        String token = request.getHeader("Authorization").substring(7);
-        String id = jwtService.extractClaim(token, claims ->
-                claims.get("userId", String.class));
+        fileValidationService.validateFile(file);
+
+        String authHeader = request.getHeader("Authorization");
+
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            throw new IllegalArgumentException("Valid Bearer token is required");
+        }
+
+        String token = authHeader.substring(7);
+
+        String id;
+
+        if (jwtService.isAnonymousToken(token)) {
+            id = jwtService.extractUsername(token);
+            log.info("Processing document for anonymous visitor");
+        } else {
+            id = jwtService.extractClaim(token, claims ->
+                    claims.get("userId", String.class));
+
+            if (id == null || id.isBlank()) {
+                id = jwtService.extractUsername(token);
+            }
+
+            log.info("Processing document for registered user");
+        }
+
+        if (id == null || id.isBlank()) {
+            throw new IllegalArgumentException("Token identity is missing");
+        }
+
         String documentId = UUID.randomUUID().toString();
+
         String safeFileName = file.getOriginalFilename();
+
+        if (safeFileName == null || safeFileName.isBlank()) {
+            safeFileName = "document-" + documentId;
+        }
+
+        safeFileName = safeFileName.replaceAll("[^a-zA-Z0-9._-]", "_");
+
         String s3Key = "user/" + id + "/" + documentId + "/" + safeFileName;
+
         Instant now = Instant.now();
-        log.info("Original File size is {}", file.getName());
+
+        log.info("Original File size is {}", file.getSize());
         log.info("Uploading File to S3 key {}", s3Key);
 
         DocumentMetadata metadata = new DocumentMetadata();
+
         metadata.setId(documentId);
         metadata.setFileName(safeFileName);
         metadata.setContentType(file.getContentType());
         metadata.setSizeBytes(file.getSize());
         metadata.setS3Bucket(bucketName);
         metadata.setS3Key(s3Key);
-        metadata.setUploadedBy("");
+        metadata.setUploadedBy(id);
         metadata.setStatus(DocumentStatus.PENDING);
         metadata.setCreatedAt(now);
         metadata.setUpdatedAt(now);
-        metadata.setStatus(DocumentStatus.PENDING);
+
         metadata = metadataRepository.save(metadata);
 
         try (InputStream inputStream = file.getInputStream()) {
@@ -99,33 +137,50 @@ public class DocumentService {
                     .contentType(file.getContentType())
                     .build();
 
-            s3Client.putObject(putRequest, RequestBody.fromInputStream(inputStream, file.getSize()));
+            s3Client.putObject(
+                    putRequest,
+                    RequestBody.fromInputStream(inputStream, file.getSize())
+            );
+
             metadata.setStatus(DocumentStatus.PENDING);
             metadata.setUpdatedAt(Instant.now());
+
             metadata = metadataRepository.save(metadata);
 
-            DocumentUploadedEvent documentUploadedEvent = new DocumentUploadedEvent();
+            DocumentUploadedEvent documentUploadedEvent =
+                    new DocumentUploadedEvent();
+
             documentUploadedEvent.setId(documentId);
             documentUploadedEvent.setS3Key(s3Key);
-            kafkaTemplate.send(topic, new ObjectMapper()
-                    .writeValueAsString(documentUploadedEvent));
+
+            kafkaTemplate.send(
+                    topic,
+                    new ObjectMapper().writeValueAsString(documentUploadedEvent)
+            );
 
             ApiResponse apiResponse = new ApiResponse();
+
             apiResponse.setMessage("Successfully uploaded file");
             apiResponse.setSuccess(Boolean.TRUE);
             apiResponse.setData(metadata);
 
             return apiResponse;
+
         } catch (Exception ex) {
+
             log.error("Failed to upload document {} to S3", documentId, ex);
+
             metadata.setStatus(DocumentStatus.FAILED);
-            metadata.setErrorMessage("S3 upload failed: " + ex.getMessage());
+            metadata.setErrorMessage("Document processing failed");
             metadata.setUpdatedAt(Instant.now());
-            // metadataRepository.save(metadata);
+
+            metadataRepository.save(metadata);
 
             ApiResponse apiResponse = new ApiResponse();
-            apiResponse.setMessage(ex.getMessage());
+
+            apiResponse.setMessage("Document upload failed");
             apiResponse.setSuccess(Boolean.FALSE);
+
             return apiResponse;
         }
     }

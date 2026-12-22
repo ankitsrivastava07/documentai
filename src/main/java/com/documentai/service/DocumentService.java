@@ -2,7 +2,6 @@ package com.documentai.service;
 
 import com.documentai.dto.ApiResponse;
 import com.documentai.dto.DocumentDto;
-import com.documentai.dto.DocumentMetadataDto;
 import com.documentai.dto.DocumentUploadedEvent;
 import com.documentai.entity.DocumentMetadata;
 import com.documentai.entity.DocumentStatus;
@@ -26,9 +25,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.InputStream;
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.UUID;
 
 @Service
@@ -137,7 +134,8 @@ public class DocumentService {
         DocumentDto documentDto = new DocumentDto();
         DocumentMetadata documentMetadata = metadataRepository
                 .findById(id)
-                .orElseThrow(() -> new DocumentNotFoundException("No document found with id: " + id));
+                .orElseThrow(() ->
+                        new DocumentNotFoundException("No document found with id: " + id));
 
         documentDto.setId(documentMetadata.getId());
         documentDto.setStatus(documentMetadata.getStatus());

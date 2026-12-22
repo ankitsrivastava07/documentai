@@ -1,18 +1,22 @@
+
 package com.documentai.entity;
 
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
+import java.util.List;
 
 @Document(collection = "documents")
 public class DocumentMetadata {
 
     @Id
     private String id;
+
     private String title;
     private String originalText;
     private String summary;
+    private List<String> keyPoints;
 
     private String fileName;
     private String contentType;
@@ -31,7 +35,8 @@ public class DocumentMetadata {
     public DocumentMetadata() {
     }
 
-    public DocumentMetadata(String title, String originalText, String summary, Instant createdAt) {
+    public DocumentMetadata(String title, String originalText,
+                            String summary, Instant createdAt) {
         this.title = title;
         this.originalText = originalText;
         this.summary = summary;
@@ -68,6 +73,14 @@ public class DocumentMetadata {
 
     public void setSummary(String summary) {
         this.summary = summary;
+    }
+
+    public List<String> getKeyPoints() {
+        return keyPoints;
+    }
+
+    public void setKeyPoints(List<String> keyPoints) {
+        this.keyPoints = keyPoints;
     }
 
     public String getFileName() {

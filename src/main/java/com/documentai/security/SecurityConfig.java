@@ -57,29 +57,57 @@ public class SecurityConfig {
                         .authenticationEntryPoint(securityExceptionHandlers)
                         .accessDeniedHandler(securityExceptionHandlers)
                 )
+
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**")
                         .permitAll()
+
+                        // Health and Swagger
                         .requestMatchers(
                                 "/actuator/health",
-                                "/v3/api-docs/", "/swagger-ui/*")
-                        .permitAll()
+                                "/v3/api-docs/**",
+                                "/swagger-ui/**",
+                                "/swagger-ui.html"
+                        ).permitAll()
+
+                        // Frontend resources
                         .requestMatchers(
                                 "/",
                                 "/index.html",
                                 "/favicon.ico",
                                 "/css/**",
                                 "/js/**",
-                                "/images/**",
+                                "/images/**"
+                        ).permitAll()
+
+                        // Login and Registration
+                        .requestMatchers(
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/register"
                         ).permitAll()
+
+                        // Public Document AI APIs - initial launch
+                        .requestMatchers(
+                                "/api/v1/documents/upload",
+                                "/api/v1/documents/summary",
+                                "/api/v1/documents/key-points"
+                        ).permitAll()
+                        // Allow anonymous users to upload documents
+                        .requestMatchers(HttpMethod.POST, "/api/v1/documents")
+                        .permitAll()
+                        // Admin APIs
                         .requestMatchers("/api/v1/admin/**")
                         .hasRole("ADMIN")
-                        .requestMatchers("/api/v1/mod/**").
-                        hasAnyRole("MODERATOR", "ADMIN")
+
+                        // Moderator APIs
+                        .requestMatchers("/api/v1/mod/**")
+                        .hasAnyRole("MODERATOR", "ADMIN")
+
+                        // User APIs
                         .requestMatchers("/api/v1/users/**")
                         .hasAnyRole("USER", "MODERATOR", "ADMIN")
+
+                        // All other APIs require authentication
                         .anyRequest()
                         .authenticated()
                 )

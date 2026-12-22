@@ -80,7 +80,8 @@ public class SecurityConfig {
                                 "/css/**",
                                 "/js/**",
                                 "/images/**"
-                        ).permitAll()
+                        ).permitAll().
+                        requestMatchers("/events").permitAll()
                         .requestMatchers("/api/auth/anonymous")
                         .permitAll()
 

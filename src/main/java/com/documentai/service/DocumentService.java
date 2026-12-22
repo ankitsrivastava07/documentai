@@ -1,0 +1,169 @@
+package com.documentai.service;
+
+import com.documentai.dto.ApiResponse;
+import com.documentai.dto.DocumentDto;
+import com.documentai.dto.DocumentMetadataDto;
+import com.documentai.dto.DocumentUploadedEvent;
+import com.documentai.entity.DocumentMetadata;
+import com.documentai.entity.DocumentStatus;
+import com.documentai.exception.exp.DocumentNotFoundException;
+import com.documentai.repository.DocumentMetadataRepository;
+import com.documentai.security.JwtService;
+import com.documentai.validation.FileValidationService;
+import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import java.io.InputStream;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.UUID;
+
+@Service
+public class DocumentService {
+    private static final Logger log = LoggerFactory.getLogger(DocumentService.class);
+
+    private final S3Client s3Client;
+    private final DocumentMetadataRepository metadataRepository;
+    private final JwtService jwtService;
+    private final FileValidationService fileValidationService;
+    private final KafkaTemplate<String, String> kafkaTemplate;
+
+    @Value("${aws.s3.bucket}")
+    private String bucketName;
+    @Value("${KAFKA_TOPIC_DOCUMENT_AI}")
+    private String topic;
+
+    public DocumentService(S3Client s3Client,
+                           DocumentMetadataRepository metadataRepository,
+                           JwtService jwtService,
+                           FileValidationService fileValidationService,
+                           KafkaTemplate<String, String> kafkaTemplate) {
+        this.s3Client = s3Client;
+        this.metadataRepository = metadataRepository;
+        this.jwtService = jwtService;
+        this.fileValidationService = fileValidationService;
+        this.kafkaTemplate = kafkaTemplate;
+    }
+
+    /**
+     * 1. Upload lifecycle: stores initial metadata in MongoDB, uploads file to S3,
+     * and marks status as UPLOADED (awaiting S3 event notification).
+     */
+    public ApiResponse save(MultipartFile file,
+                            HttpServletRequest request) {
+
+        fileValidationService.validateFile(file);
+        log.info("save file");
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("Uploaded file must not be empty");
+        }
+
+        String token = request.getHeader("Authorization").substring(7);
+        String id = jwtService.extractClaim(token, claims ->
+                claims.get("userId", String.class));
+        String documentId = UUID.randomUUID().toString();
+        String safeFileName = file.getOriginalFilename();
+        String s3Key = "user/" + id + "/" + documentId + "/" + safeFileName;
+        Instant now = Instant.now();
+        log.info("Original File size is {}", file.getName());
+        log.info("Uploading File to S3 key {}", s3Key);
+
+        DocumentMetadata metadata = new DocumentMetadata();
+        metadata.setId(documentId);
+        metadata.setFileName(safeFileName);
+        metadata.setContentType(file.getContentType());
+        metadata.setSizeBytes(file.getSize());
+        metadata.setS3Bucket(bucketName);
+        metadata.setS3Key(s3Key);
+        metadata.setUploadedBy("");
+        metadata.setStatus(DocumentStatus.PENDING);
+        metadata.setCreatedAt(now);
+        metadata.setUpdatedAt(now);
+        metadata.setStatus(DocumentStatus.PENDING);
+        metadata = metadataRepository.save(metadata);
+
+        try (InputStream inputStream = file.getInputStream()) {
+            PutObjectRequest putRequest = PutObjectRequest.builder()
+                    .bucket(bucketName)
+                    .key(s3Key)
+                    .contentType(file.getContentType())
+                    .build();
+
+            s3Client.putObject(putRequest, RequestBody.fromInputStream(inputStream, file.getSize()));
+            metadata.setStatus(DocumentStatus.PENDING);
+            metadata.setUpdatedAt(Instant.now());
+            metadata = metadataRepository.save(metadata);
+
+            DocumentUploadedEvent documentUploadedEvent = new DocumentUploadedEvent();
+            documentUploadedEvent.setId(documentId);
+            documentUploadedEvent.setS3Key(s3Key);
+            kafkaTemplate.send(topic, new ObjectMapper()
+                    .writeValueAsString(documentUploadedEvent));
+
+            ApiResponse apiResponse = new ApiResponse();
+            apiResponse.setMessage("Successfully uploaded file");
+            apiResponse.setSuccess(Boolean.TRUE);
+            apiResponse.setData(metadata);
+
+            return apiResponse;
+        } catch (Exception ex) {
+            log.error("Failed to upload document {} to S3", documentId, ex);
+            metadata.setStatus(DocumentStatus.FAILED);
+            metadata.setErrorMessage("S3 upload failed: " + ex.getMessage());
+            metadata.setUpdatedAt(Instant.now());
+            // metadataRepository.save(metadata);
+
+            ApiResponse apiResponse = new ApiResponse();
+            apiResponse.setMessage(ex.getMessage());
+            apiResponse.setSuccess(Boolean.FALSE);
+            return apiResponse;
+        }
+    }
+
+    public DocumentDto findDocumentById(String id) {
+        DocumentDto documentDto = new DocumentDto();
+        DocumentMetadata documentMetadata = metadataRepository
+                .findById(id)
+                .orElseThrow(() -> new DocumentNotFoundException("No document found with id: " + id));
+
+        documentDto.setId(documentMetadata.getId());
+        documentDto.setStatus(documentMetadata.getStatus());
+        documentDto.setSummary(documentMetadata.getSummary());
+        documentDto.setTitle(documentMetadata.getTitle());
+        documentDto.setCreatedAt(documentMetadata.getCreatedAt());
+        return documentDto;
+    }
+
+    public List<DocumentDto> getAllDocuments(int offset, int limit) {
+        Pageable pageable = PageRequest.of(offset / limit, limit);
+        return metadataRepository.findAll(pageable)
+                .getContent()
+                .stream()
+                .map(e -> {
+                    DocumentDto documentDto = new DocumentDto();
+                    documentDto.setId(e.getId());
+                    documentDto.setSummary(e.getSummary());
+                    String title = e.getTitle();
+                    String documentTitle = (title == null || title.isBlank())
+                            ? e.getFileName()
+                            : title;
+                    documentDto.setTitle(documentTitle);
+                    documentDto.setCreatedAt(e.getCreatedAt());
+                    return documentDto;
+                })
+                .toList();
+    }
+}

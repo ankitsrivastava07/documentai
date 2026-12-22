@@ -1,4 +1,3 @@
-
 package com.documentai.config;
 
 import org.springframework.beans.factory.annotation.Value;

@@ -13,21 +13,29 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Service;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 
 import java.time.Instant;
 import java.util.NoSuchElementException;
 
-import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.GetObjectRequest;
-
 @Service
 public class KafkaConsumerService {
+
+    private static final String EMPTY_TEXT_USER_MSG =
+            "No readable text was found in this document. Please upload a text-based PDF or clear image.";
+    private static final String EMPTY_SUMMARY_USER_MSG =
+            "We couldn't generate a summary for this document. Please try uploading a shorter or clearer file.";
+    private static final String GENERIC_FAILED_USER_MSG =
+            "Document processing failed. Please try again later.";
+
     private final Logger logger = LoggerFactory.getLogger(KafkaConsumerService.class);
 
     private final DocumentMetadataRepository documentMetadataRepository;
     private final TextExtractorService textExtractorService;
     private final LlmSummarizationService llmSummarizationService;
     private final S3Client s3Client;
+    private final ObjectMapper objectMapper;
 
     @Value("${aws.s3.bucket}")
     private String bucketName;
@@ -36,33 +44,31 @@ public class KafkaConsumerService {
             DocumentMetadataRepository documentMetadataRepository,
             TextExtractorService textExtractorService,
             LlmSummarizationService llmSummarizationService,
-            S3Client s3Client) {
-
+            S3Client s3Client,
+            ObjectMapper objectMapper) {
         this.documentMetadataRepository = documentMetadataRepository;
         this.textExtractorService = textExtractorService;
         this.llmSummarizationService = llmSummarizationService;
         this.s3Client = s3Client;
+        this.objectMapper = objectMapper;
     }
 
     @KafkaListener(topics = "documentai-file-events-topic", groupId = "file-group")
     public void consume(String event) throws JsonProcessingException {
-
-        ObjectMapper mapper = new ObjectMapper();
         DocumentUploadedEvent documentUploadedEvent =
-                mapper.readValue(event, DocumentUploadedEvent.class);
+                objectMapper.readValue(event, DocumentUploadedEvent.class);
 
-        logger.info("Received event {}", documentUploadedEvent);
+        logger.info("Received event for documentId={}, s3Key={}",
+                documentUploadedEvent.getId(),
+                documentUploadedEvent.getS3Key());
 
-        DocumentMetadata entity =
-                documentMetadataRepository.findById(documentUploadedEvent.getId())
-                        .orElseThrow(() -> new NoSuchElementException(
-                                "No document found with id: " + documentUploadedEvent.getId()));
+        DocumentMetadata entity = documentMetadataRepository.findById(documentUploadedEvent.getId())
+                .orElseThrow(() -> new NoSuchElementException(
+                        "No document found with id: " + documentUploadedEvent.getId()));
 
         try {
             String content;
-            if (entity.getContentType() != null
-                    && entity.getContentType().startsWith("image/")) {
-
+            if (entity.getContentType() != null && entity.getContentType().startsWith("image/")) {
                 logger.info("Processing image document: {}", entity.getFileName());
 
                 byte[] imageBytes = s3Client.getObjectAsBytes(
@@ -76,9 +82,7 @@ public class KafkaConsumerService {
                         imageBytes,
                         entity.getContentType()
                 );
-
             } else {
-
                 logger.info("Processing non-image document: {}", entity.getFileName());
 
                 content = textExtractorService.extractTextFromS3(
@@ -88,38 +92,31 @@ public class KafkaConsumerService {
             }
 
             if (content == null || content.isBlank()) {
-                throw new IllegalStateException(
-                        "Text extraction returned empty content for document: "
-                                + documentUploadedEvent.getId()
-                );
+                markFailed(entity, EMPTY_TEXT_USER_MSG);
+                logger.warn("Empty extracted content for documentId={}", entity.getId());
+                return;
             }
 
-            logger.info("Extracted text length: {}", content.length());
+            logger.info("Extracted text length: {} for documentId={}", content.length(), entity.getId());
 
             var insights = llmSummarizationService.generateInsights(content);
-            String summary = insights.summary();
+            String summary = insights != null ? insights.summary() : null;
 
             if (summary == null || summary.isBlank()) {
-                throw new IllegalStateException(
-                        "AI summarization returned empty result for document: "
-                                + documentUploadedEvent.getId()
-                );
+                markFailed(entity, EMPTY_SUMMARY_USER_MSG);
+                logger.warn("Empty AI summary for documentId={}, extractedChars={}",
+                        entity.getId(), content.length());
+                return;
             }
 
             if (entity.getTitle() == null || entity.getTitle().isBlank()) {
                 entity.setTitle(entity.getFileName());
             }
 
-            // Save extracted text
             entity.setOriginalText(content);
             entity.setExtractedTextLength(content.length());
-
-            // Save summary separately
             entity.setSummary(summary);
-
-            // Save key points as a separate list
             entity.setKeyPoints(insights.keyPoints());
-
             entity.setStatus(DocumentStatus.COMPLETED);
             entity.setProcessedAt(Instant.now());
             entity.setUpdatedAt(Instant.now());
@@ -133,14 +130,15 @@ public class KafkaConsumerService {
                     entity.getExtractedTextLength());
 
         } catch (Exception e) {
-
-            entity.setStatus(DocumentStatus.FAILED);
-            entity.setErrorMessage(e.getMessage());
-            entity.setUpdatedAt(Instant.now());
-
-            documentMetadataRepository.save(entity);
-
-            logger.info("Error occurred while sending event", e);
+            markFailed(entity, GENERIC_FAILED_USER_MSG);
+            logger.error("Error processing documentId={}", entity.getId(), e);
         }
+    }
+
+    private void markFailed(DocumentMetadata entity, String userMessage) {
+        entity.setStatus(DocumentStatus.FAILED);
+        entity.setErrorMessage(userMessage);
+        entity.setUpdatedAt(Instant.now());
+        documentMetadataRepository.save(entity);
     }
 }

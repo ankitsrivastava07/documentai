@@ -82,9 +82,7 @@ public class KafkaConsumerService {
                     entity.getContentType()
             );
             long endTime = System.currentTimeMillis();
-            System.out.println("End Time ------>>>>>>>>>>>> " + endTime);
-
-            System.out.println("Differnece ------>>>>>>>>>>>> " + result + " " + (endTime - startTime));
+            System.out.println("Difference ------>>>>>>>>>>>> " + (endTime - startTime));
         } else {
             logger.info("Processing non-image document: {}", entity.getFileName());
 
@@ -125,7 +123,6 @@ public class KafkaConsumerService {
         entity.setProcessedAt(Instant.now());
         entity.setUpdatedAt(Instant.now());
         entity.setErrorMessage(null);
-
         documentMetadataRepository.save(entity);
 
         logger.info("Document processing completed successfully. ID: {}, Title: {}, Text length: {}",

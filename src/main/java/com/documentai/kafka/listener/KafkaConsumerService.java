@@ -50,85 +50,92 @@ public class KafkaConsumerService {
 
     @KafkaListener(topics = "documentai-file-events-topic", groupId = "file-group")
     public void consume(String event) throws JsonProcessingException {
-        DocumentUploadedEvent documentUploadedEvent =
-                objectMapper.readValue(event, DocumentUploadedEvent.class);
 
-        logger.info("Received event for documentId={}, " +
-                        "s3Key={}",
-                documentUploadedEvent.getId(),
-                documentUploadedEvent.getS3Key());
+        try {
 
-        DocumentMetadata entity = documentMetadataRepository.findById(documentUploadedEvent.getId())
-                .orElseThrow(() -> new NoSuchElementException(
-                        "No document found with id: " + documentUploadedEvent.getId()));
+            DocumentUploadedEvent documentUploadedEvent =
+                    objectMapper.readValue(event, DocumentUploadedEvent.class);
 
-        updateStatus(entity, DocumentStatus.EXTRACTING);
+            logger.info("Received event for documentId={}, " +
+                            "s3Key={}",
+                    documentUploadedEvent.getId(),
+                    documentUploadedEvent.getS3Key());
 
-        String result;
-        if (entity.getContentType() != null && entity.getContentType().startsWith("image/")) {
-            logger.info("Processing image document: {}", entity.getFileName());
+            DocumentMetadata entity = documentMetadataRepository.findById(documentUploadedEvent.getId())
+                    .orElseThrow(() -> new NoSuchElementException(
+                            "No document found with id: " + documentUploadedEvent.getId()));
 
-            byte[] imageBytes = s3Client.getObjectAsBytes(
-                    GetObjectRequest.builder()
-                            .bucket(bucketName)
-                            .key(documentUploadedEvent.getS3Key())
-                            .build()
-            ).asByteArray();
+            updateStatus(entity, DocumentStatus.EXTRACTING);
 
-            long startTime = System.currentTimeMillis();
-            System.out.println("Start Time ------>>>>>>>>>>>> " + startTime);
-            result = llmSummarizationService.extractTextFromImage(
-                    imageBytes,
-                    entity.getContentType()
-            );
-            long endTime = System.currentTimeMillis();
-            System.out.println("Difference ------>>>>>>>>>>>> " + (endTime - startTime));
-        } else {
-            logger.info("Processing non-image document: {}", entity.getFileName());
+            String result;
+            if (entity.getContentType() != null && entity.getContentType().startsWith("image/")) {
+                logger.info("Processing image document: {}", entity.getFileName());
 
-            result = textExtractorService.extractTextFromS3Object(
-                    bucketName,
-                    documentUploadedEvent.getS3Key()
-            );
+                byte[] imageBytes = s3Client.getObjectAsBytes(
+                        GetObjectRequest.builder()
+                                .bucket(bucketName)
+                                .key(documentUploadedEvent.getS3Key())
+                                .build()
+                ).asByteArray();
+
+                long startTime = System.currentTimeMillis();
+                System.out.println("Start Time ------>>>>>>>>>>>> " + startTime);
+                result = llmSummarizationService.extractTextFromImage(
+                        imageBytes,
+                        entity.getContentType()
+                );
+                long endTime = System.currentTimeMillis();
+                System.out.println("Difference ------>>>>>>>>>>>> " + (endTime - startTime));
+            } else {
+                logger.info("Processing non-image document: {}", entity.getFileName());
+
+                result = textExtractorService.extractTextFromS3Object(
+                        bucketName,
+                        documentUploadedEvent.getS3Key()
+                );
+            }
+
+            if (result == null || result.isBlank()) {
+                throw new EmptyDocumentContentException(
+                        "Text extraction returned empty content for document: " + documentUploadedEvent.getId()
+                );
+            }
+
+            logger.info("Extracted text length: {} for documentId={}", result.length(), entity.getId());
+
+            updateStatus(entity, DocumentStatus.SUMMARIZING);
+
+            var insights = llmSummarizationService.generateInsights(result);
+            String summary = (insights != null) ? insights.summary() : null;
+
+            if (summary == null || summary.isBlank()) {
+                throw new EmptySummaryException(
+                        "AI summarization returned empty result for document: " + documentUploadedEvent.getId()
+                );
+            }
+
+            if (entity.getTitle() == null || entity.getTitle().isBlank()) {
+                entity.setTitle(entity.getFileName());
+            }
+
+            entity.setOriginalText(result);
+            entity.setExtractedTextLength(result.length());
+            entity.setSummary(summary);
+            entity.setKeyPoints(insights.keyPoints());
+            entity.setStatus(DocumentStatus.COMPLETED);
+            entity.setProcessedAt(Instant.now());
+            entity.setUpdatedAt(Instant.now());
+            entity.setErrorMessage(null);
+            documentMetadataRepository.save(entity);
+
+            logger.info("Document processing completed successfully. ID: {}, Title: {}, Text length: {}",
+                    entity.getId(),
+                    entity.getTitle(),
+                    entity.getExtractedTextLength());
+        } catch (Exception e) {
+            logger.error("Error while processing the document", e);
+
         }
-
-        if (result == null || result.isBlank()) {
-            throw new EmptyDocumentContentException(
-                    "Text extraction returned empty content for document: " + documentUploadedEvent.getId()
-            );
-        }
-
-        logger.info("Extracted text length: {} for documentId={}", result.length(), entity.getId());
-
-        updateStatus(entity, DocumentStatus.SUMMARIZING);
-
-        var insights = llmSummarizationService.generateInsights(result);
-        String summary = (insights != null) ? insights.summary() : null;
-
-        if (summary == null || summary.isBlank()) {
-            throw new EmptySummaryException(
-                    "AI summarization returned empty result for document: " + documentUploadedEvent.getId()
-            );
-        }
-
-        if (entity.getTitle() == null || entity.getTitle().isBlank()) {
-            entity.setTitle(entity.getFileName());
-        }
-
-        entity.setOriginalText(result);
-        entity.setExtractedTextLength(result.length());
-        entity.setSummary(summary);
-        entity.setKeyPoints(insights.keyPoints());
-        entity.setStatus(DocumentStatus.COMPLETED);
-        entity.setProcessedAt(Instant.now());
-        entity.setUpdatedAt(Instant.now());
-        entity.setErrorMessage(null);
-        documentMetadataRepository.save(entity);
-
-        logger.info("Document processing completed successfully. ID: {}, Title: {}, Text length: {}",
-                entity.getId(),
-                entity.getTitle(),
-                entity.getExtractedTextLength());
     }
 
     private void updateStatus(DocumentMetadata entity, DocumentStatus status) {

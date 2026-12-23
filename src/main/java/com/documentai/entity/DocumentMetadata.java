@@ -11,7 +11,7 @@ import java.util.List;
 public class DocumentMetadata {
 
     @Id
-    private String id;
+    private String _id;
 
     private String title;
     private String originalText;
@@ -44,11 +44,11 @@ public class DocumentMetadata {
     }
 
     public String getId() {
-        return id;
+        return _id;
     }
 
     public void setId(String id) {
-        this.id = id;
+        this._id = id;
     }
 
     public String getTitle() {

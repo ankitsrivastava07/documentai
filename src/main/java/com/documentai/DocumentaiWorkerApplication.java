@@ -11,12 +11,21 @@ import org.springframework.context.annotation.FilterType;
         basePackages = {
                 "com.documentai.service",
                 "com.documentai.repository",
-                "com.documentai.config"
+                "com.documentai.config",
+                "com.documentai.validation"
         },
         excludeFilters = {
                 @ComponentScan.Filter(
                         type = FilterType.REGEX,
-                        pattern = "com\\.documentai\\.config\\.(SecurityConfig|Jwt.*)"
+                        pattern = "com\\.documentai\\.config\\.SecurityConfig"
+                ),
+                @ComponentScan.Filter(
+                        type = FilterType.REGEX,
+                        pattern = "com\\.documentai\\.service\\.AuthService"
+                ),
+                @ComponentScan.Filter(
+                        type = FilterType.REGEX,
+                        pattern = "com\\.documentai\\.service\\.DocumentService"
                 )
         }
 )

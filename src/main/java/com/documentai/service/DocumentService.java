@@ -2,7 +2,6 @@ package com.documentai.service;
 
 import com.documentai.dto.ApiResponse;
 import com.documentai.dto.DocumentDto;
-import com.documentai.dto.DocumentUploadedEvent;
 import com.documentai.entity.DocumentMetadata;
 import com.documentai.entity.DocumentStatus;
 import com.documentai.exception.exp.DocumentNotFoundException;
@@ -15,13 +14,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import software.amazon.awssdk.services.sqs.SqsClient;
+import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
 
 import java.io.InputStream;
 import java.time.Instant;
@@ -36,23 +35,23 @@ public class DocumentService {
     private final DocumentMetadataRepository metadataRepository;
     private final JwtService jwtService;
     private final FileValidationService fileValidationService;
-    private final KafkaTemplate<String, String> kafkaTemplate;
+    private final SqsClient sqsClient;
 
     @Value("${aws.s3.bucket}")
     private String bucketName;
-    @Value("${KAFKA_TOPIC_DOCUMENT_AI}")
-    private String topic;
+    @Value("${aws.sqs.queue-url}")
+    private String queueUrl;
 
     public DocumentService(S3Client s3Client,
                            DocumentMetadataRepository metadataRepository,
                            JwtService jwtService,
                            FileValidationService fileValidationService,
-                           KafkaTemplate<String, String> kafkaTemplate) {
+                           SqsClient sqsClient) {
         this.s3Client = s3Client;
         this.metadataRepository = metadataRepository;
         this.jwtService = jwtService;
         this.fileValidationService = fileValidationService;
-        this.kafkaTemplate = kafkaTemplate;
+        this.sqsClient = sqsClient;
     }
 
     /**
@@ -147,16 +146,15 @@ public class DocumentService {
 
             metadata = metadataRepository.save(metadata);
 
-            DocumentUploadedEvent documentUploadedEvent =
-                    new DocumentUploadedEvent();
+            String queueMessage = "{\\"documentId\\":\\""
+                    + documentId + "\\"}";
 
-            documentUploadedEvent.setId(documentId);
-            documentUploadedEvent.setS3Key(s3Key);
+            sqsClient.sendMessage(SendMessageRequest.builder()
+                    .queueUrl(queueUrl)
+                    .messageBody(queueMessage)
+                    .build());
 
-            kafkaTemplate.send(
-                    topic,
-                    new ObjectMapper().writeValueAsString(documentUploadedEvent)
-            );
+            log.info("Queued document {} for asynchronous processing in SQS", documentId);
 
             ApiResponse apiResponse = new ApiResponse();
 

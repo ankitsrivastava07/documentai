@@ -146,10 +146,13 @@ public class DocumentService {
 
             metadata = metadataRepository.save(metadata);
 
+
             String queueMessage = "{\"documentId\":\"" + documentId + "\"}";
+
             sqsClient.sendMessage(SendMessageRequest.builder()
                     .queueUrl(queueUrl)
                     .messageGroupId("document-processing")
+                    .messageDeduplicationId(documentId)
                     .messageBody(queueMessage)
                     .build());
 

@@ -600,7 +600,8 @@
 <script>
     (() => {
         // IMPORTANT: Replace this localhost URL with your deployed backend URL before publishing.
-        const API_BASE_URL = "http://localhost:9099";
+        const API_BASE_URL = window.location.origin;
+        ;
         const ANONYMOUS_TOKEN_ENDPOINT = `${API_BASE_URL}/api/auth/anonymous`;
         const UPLOAD_ENDPOINT = `${API_BASE_URL}/api/v1/documents`;
         const GET_DOCUMENT_ENDPOINT = id => `${API_BASE_URL}/api/v1/documents/${encodeURIComponent(id)}`;

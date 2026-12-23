@@ -17,8 +17,6 @@ import java.util.stream.Collectors;
 @Service
 public class LlmSummarizationService {
 
-    private static final int MAX_INPUT_CHARS = 30_000;
-
     private final RestClient geminiRestClient;
     private final GeminiProperties props;
     private final ObjectMapper objectMapper;
@@ -100,53 +98,98 @@ public class LlmSummarizationService {
         }
     }
 
-    public DocumentInsights generateInsights(String extractedText) {
+    private static final int CHUNK_SIZE_CHARS = 15_000;
+    private static final int CHUNK_OVERLAP_CHARS = 1_000;
 
+    public DocumentInsights generateInsights(String extractedText) {
         if (extractedText == null || extractedText.isBlank()) {
             throw new IllegalArgumentException("Extracted text must not be empty");
         }
 
-        String boundedText = extractedText.length() > MAX_INPUT_CHARS
-                ? extractedText.substring(0, MAX_INPUT_CHARS)
-                : extractedText;
+        List<String> chunks = splitIntoChunks(extractedText);
+        List<String> chunkSummaries = new java.util.ArrayList<>();
 
+        for (int i = 0; i < chunks.size(); i++) {
+            String chunkPrompt = """
+                    Analyze this section of a larger document. This is section %d of %d.
+                    Preserve important facts, names, dates, numbers, conditions, exceptions,
+                    definitions, and technical details. Do not invent information.
+                    Return concise notes that will help create an accurate whole-document summary.
+                    
+                    DOCUMENT SECTION:
+                    %s
+                    """.formatted(i + 1, chunks.size(), chunks.get(i));
+            chunkSummaries.add(callGeminiForText(chunkPrompt));
+        }
+
+        String combinedNotes = String.join("\n\n--- SECTION NOTES ---\n\n", chunkSummaries);
+        String finalPrompt = """
+                You are a careful document analysis assistant. The input contains notes
+                produced from every section of one document. Create a whole-document summary
+                and 5 to 10 key points when the material supports them.
+                Preserve important conditions, exceptions, figures, and technical terms.
+                Do not add facts that are not present in the notes. If information is unclear,
+                state that it is unclear. Return valid JSON only, no Markdown fences, using:
+                {"summary":"...", "keyPoints":["...", "..."]}
+                
+                SECTION NOTES:
+                %s
+                """.formatted(combinedNotes);
+
+        String result = callGeminiForText(finalPrompt).trim();
+        String jsonResponse = extractJson(result);
+        ObjectMapper lenientMapper = objectMapper.copy();
+        lenientMapper.enable(JsonReadFeature.ALLOW_UNESCAPED_CONTROL_CHARS.mappedFeature());
+
+        try {
+            DocumentInsights insights = lenientMapper.readValue(jsonResponse, DocumentInsights.class);
+            if (insights.summary() == null || insights.summary().isBlank()) {
+                throw new IllegalStateException("Gemini returned an empty summary");
+            }
+            if (insights.keyPoints() == null || insights.keyPoints().isEmpty()) {
+                throw new IllegalStateException("Gemini returned no key points");
+            }
+            return insights;
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException("Failed to parse Gemini insights JSON response", ex);
+        }
+    }
+
+    private List<String> splitIntoChunks(String text) {
+        List<String> chunks = new java.util.ArrayList<>();
+        int start = 0;
+        while (start < text.length()) {
+            int end = Math.min(start + CHUNK_SIZE_CHARS, text.length());
+            if (end < text.length()) {
+                int paragraphBreak = text.lastIndexOf("\n\n", end);
+                if (paragraphBreak > start + (CHUNK_SIZE_CHARS / 2)) {
+                    end = paragraphBreak;
+                } else {
+                    int sentenceBreak = text.lastIndexOf(". ", end);
+                    if (sentenceBreak > start + (CHUNK_SIZE_CHARS / 2)) {
+                        end = sentenceBreak + 1;
+                    }
+                }
+            }
+            chunks.add(text.substring(start, end).trim());
+            if (end >= text.length()) {
+                break;
+            }
+            start = Math.max(end - CHUNK_OVERLAP_CHARS, start + 1);
+        }
+        return chunks;
+    }
+
+    private String callGeminiForText(String prompt) {
         Map<String, Object> payload = Map.of(
                 "system_instruction", Map.of(
                         "parts", List.of(Map.of(
-                                "text", """
-                                        You are a professional document summarization assistant.
-                                        
-                                        Analyze the provided document and return valid JSON only.
-                                        Do not return Markdown code fences.
-                                        Do not add any explanation outside the JSON.
-                                        
-                                        Required JSON structure:
-                                        {
-                                          "summary": "A clear and concise document summary",
-                                          "keyPoints": [
-                                            "Important point 1",
-                                            "Important point 2",
-                                            "Important point 3"
-                                          ]
-                                        }
-                                        
-                                        Rules:
-                                        1. Write a meaningful and concise summary.
-                                        2. Extract 5 to 10 key points when the document
-                                           contains sufficient information.
-                                        3. Use simple and understandable language.
-                                        4. Preserve important technical details and terminology.
-                                        5. Do not invent information that is not in the document.
-                                        6. Return keyPoints as a JSON array of strings.
-                                        """
+                                "text", "You are a careful document analysis assistant. Use only the supplied text. Do not invent facts."
                         ))
                 ),
                 "contents", List.of(Map.of(
                         "role", "user",
-                        "parts", List.of(Map.of(
-                                "text", "Analyze this document and generate the summary and key points:\n\n"
-                                        + boundedText
-                        ))
+                        "parts", List.of(Map.of("text", prompt))
                 ))
         );
 
@@ -156,56 +199,14 @@ public class LlmSummarizationService {
                     .body(payload)
                     .retrieve()
                     .body(GenerateContentResponse.class);
-
             String result = extractText(response);
-
             if (result.isBlank()) {
-                throw new IllegalStateException("Gemini returned an empty insights response");
+                throw new IllegalStateException("Gemini returned an empty response");
             }
-
-            // Remove Markdown code fences if Gemini includes them.
-            result = result.trim();
-
-            if (result.startsWith("```json")) {
-                result = result.substring(7).trim();
-            } else if (result.startsWith("```")) {
-                result = result.substring(3).trim();
-            }
-
-            if (result.endsWith("```")) {
-                result = result.substring(0, result.length() - 3).trim();
-            }
-
-            String jsonResponse = extractJson(result);
-            ObjectMapper lenientMapper = objectMapper.copy();
-
-            lenientMapper.enable(
-                    JsonReadFeature.ALLOW_UNESCAPED_CONTROL_CHARS.mappedFeature()
-            );
-            DocumentInsights insights = lenientMapper.readValue(
-                    jsonResponse,
-                    DocumentInsights.class
-            );
-            if (insights.summary() == null || insights.summary().isBlank()) {
-                throw new IllegalStateException("Gemini returned an empty summary");
-            }
-
-            if (insights.keyPoints() == null || insights.keyPoints().isEmpty()) {
-                throw new IllegalStateException("Gemini returned no key points");
-            }
-
-            return insights;
-
+            return result;
         } catch (RestClientResponseException ex) {
             throw new IllegalStateException(
-                    "Gemini API error (" + ex.getStatusCode()
-                            + "): " + ex.getResponseBodyAsString(),
-                    ex
-            );
-        } catch (JsonProcessingException ex) {
-            throw new IllegalStateException(
-                    "Failed to parse Gemini insights JSON response",
-                    ex
+                    "Gemini API error (" + ex.getStatusCode() + "): " + ex.getResponseBodyAsString(), ex
             );
         }
     }

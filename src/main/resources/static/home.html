@@ -693,48 +693,104 @@
         }
 
         function renderDocument(docData) {
-            resultsCard.hidden = false;
-            resultTitle.textContent = docData.title || docData.fileName || "Your document insights";
-            summaryElement.textContent = docData.summary || "No summary returned.";
-            extractedTextElement.textContent = docData.originalText || docData.extractedText || "No extracted text returned.";
-            keyPointsElement.replaceChildren();
-            const points = docData.keyPoints;
-            if (Array.isArray(points) && points.length) {
-                points.forEach(point => {
-                    const li = window.document.createElement("li");
-                    li.textContent = typeof point === "string" ? point : JSON.stringify(point);
+            const summaryElement = document.getElementById("summary");
+            const keyPointsElement = document.getElementById("keyPoints");
+            const extractedTextElement = document.getElementById("extractedText");
+
+            summaryElement.textContent =
+                docData.summary || "No summary returned.";
+
+            keyPointsElement.innerHTML = "";
+
+            if (Array.isArray(docData.keyPoints) && docData.keyPoints.length > 0) {
+                docData.keyPoints.forEach(point => {
+                    const li = document.createElement("li");
+                    li.textContent = point;
                     keyPointsElement.appendChild(li);
                 });
             } else {
-                const li = window.document.createElement("li");
-                li.textContent = "No key points returned.";
-                keyPointsElement.appendChild(li);
+                keyPointsElement.textContent = "No key points returned.";
             }
+
+            extractedTextElement.textContent =
+                docData.originalText || "No extracted text returned.";
         }
 
         async function pollDocument(documentId) {
-            const maxAttempts = 80;
-            const delayMs = 3000;
+            const maxAttempts = 30;
+            const maxWaitMs = 180000;
+            const startTime = Date.now();
+
+            let delayMs = 2000;
+
             for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-                const response = await authorizedFetch(GET_DOCUMENT_ENDPOINT(documentId));
+
+                if (Date.now() - startTime >= maxWaitMs) {
+                    showStatus(
+                        "Your document is taking longer than expected. Please try again later.",
+                        "error"
+                    );
+                    return;
+                }
+
+                const response = await authorizedFetch(
+                    GET_DOCUMENT_ENDPOINT(documentId)
+                );
+
                 const docData = await readJsonResponse(response);
+
                 if (!response.ok) {
-                    throw new Error(docData.message || docData.error || `Get document API failed with HTTP ${response.status}`);
+                    throw new Error(
+                        docData.message ||
+                        docData.error ||
+                        `Get document API failed with HTTP ${response.status}`
+                    );
                 }
-                const docStatus = String(docData.status || "").toUpperCase();
-                showStatus(`Document status: ${docStatus || "PROCESSING"}\nChecking result (${attempt}/${maxAttempts})…`);
-                if (["COMPLETED", "COMPLETE", "SUCCESS"].includes(docStatus)) {
+
+                const docStatus = String(
+                    docData.status || ""
+                ).toUpperCase();
+
+                if (docStatus === "PENDING") {
+                    showStatus(
+                        "Your document is queued for processing. Please wait..."
+                    );
+                } else if (docStatus === "SUMMARIZING") {
+                    showStatus(
+                        "AI is analyzing and summarizing your document..."
+                    );
+                } else if (["COMPLETED", "COMPLETE", "SUCCESS"].includes(docStatus)) {
                     renderDocument(docData);
-                    showStatus("Analysis complete! Your summary and key points are ready below.", "success");
+
+                    showStatus(
+                        "Analysis complete! Your summary and key points are ready below.",
+                        "success"
+                    );
+
                     return;
-                }
-                if (["FAILED", "ERROR"].includes(docStatus)) {
-                    showStatus("Document processing failed: " + (docData.errorMessage || "Unknown processing error"), "error");
+                } else if (["FAILED", "ERROR"].includes(docStatus)) {
+                    showStatus(
+                        "Document processing failed: " +
+                        (docData.errorMessage || "Unknown processing error"),
+                        "error"
+                    );
+
                     return;
+                } else {
+                    showStatus(
+                        "Your document is being processed. Please wait..."
+                    );
                 }
+
                 await new Promise(resolve => setTimeout(resolve, delayMs));
+
+                delayMs = Math.min(delayMs + 2000, 10000);
             }
-            showStatus("Processing is taking longer than expected. Document ID: " + documentId + ". Please try again later.", "error");
+
+            showStatus(
+                "Document processing is taking longer than expected. Please try again later.",
+                "error"
+            );
         }
 
         getAnonymousToken()
@@ -751,7 +807,7 @@
 
             uploadButton.disabled = true;
             uploadButton.textContent = "Uploading and analyzing…";
-            resultsCard.hidden = true;
+            resultsCard.hidden = false;
             showStatus("Uploading your document…");
 
             try {

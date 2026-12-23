@@ -3,8 +3,7 @@ package com.documentai.dto;
 import com.documentai.entity.DocumentStatus;
 
 import java.time.Instant;
-
-import static com.documentai.entity.DocumentStatus.PENDING;
+import java.util.List;
 
 public class DocumentDto {
 
@@ -12,21 +11,15 @@ public class DocumentDto {
     private String title;
     private String originalText;
     private String summary;
+    private List<String> keyPoints;
     private Instant createdAt;
     private DocumentStatus status;
-
-    public DocumentStatus getStatus() {
-        return status;
-    }
-
-    public void setStatus(DocumentStatus status) {
-        this.status = status;
-    }
 
     public DocumentDto() {
     }
 
-    public DocumentDto(String id, String title, String originalText, String summary, Instant createdAt) {
+    public DocumentDto(String id, String title, String originalText,
+                       String summary, Instant createdAt) {
         this.id = id;
         this.title = title;
         this.originalText = originalText;
@@ -66,11 +59,27 @@ public class DocumentDto {
         this.summary = summary;
     }
 
+    public List<String> getKeyPoints() {
+        return keyPoints;
+    }
+
+    public void setKeyPoints(List<String> keyPoints) {
+        this.keyPoints = keyPoints;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
 
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public DocumentStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(DocumentStatus status) {
+        this.status = status;
     }
 }

@@ -44,7 +44,7 @@ public class TextExtractorService {
     /**
      * Extracts text from a document stored in Amazon S3.
      */
-    public String extractTextFromS3(String bucket, String key) {
+    public String extractTextFromS3Object(String bucket, String key) {
         GetObjectRequest request = GetObjectRequest.builder()
                 .bucket(bucket)
                 .key(key)

@@ -77,6 +77,7 @@ public class SecurityConfig {
                                 "/index.html",
                                 "/favicon.ico",
                                 "/home.html",
+                                "/home",
                                 "/css/**",
                                 "/js/**",
                                 "/images/**"

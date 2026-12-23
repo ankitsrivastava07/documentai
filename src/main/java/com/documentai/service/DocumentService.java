@@ -192,6 +192,8 @@ public class DocumentService {
                 .orElseThrow(() ->
                         new DocumentNotFoundException("No document found with id: " + id));
 
+        documentDto.setOriginalText(documentMetadata.getOriginalText());
+        documentDto.setKeyPoints(documentMetadata.getKeyPoints());
         documentDto.setId(documentMetadata.getId());
         documentDto.setStatus(documentMetadata.getStatus());
         documentDto.setSummary(documentMetadata.getSummary());

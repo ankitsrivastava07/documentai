@@ -33,7 +33,7 @@ public class SecurityConfig {
     private final UserDetailsService userDetailsService;
     private final SecurityExceptionHandlers securityExceptionHandlers;
 
-    @Value("${app.cors.origins:http://localhost:5173,http://localhost:3000,https://daily-note-mng.vercel.app}")
+    @Value("${app.cors.origins:http://localhost:5173,https://aaphfk7ueimk337zyptzz6q4i40guwoh.lambda-url.ap-south-1.on.aws}")
     private List<String> allowedOrigins;
 
     public SecurityConfig(

@@ -2,12 +2,15 @@ package com.documentai.exception;
 
 import com.documentai.dto.ApiResponse;
 import com.documentai.exception.exp.DocumentNotFoundException;
+import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwtException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -83,5 +86,26 @@ public class GlobalExceptionHandler {
         apiResponse.setSuccess(Boolean.FALSE);
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
                 .body(apiResponse);
+    }
+
+    @ExceptionHandler(ExpiredJwtException.class)
+    public ResponseEntity<ApiResponse> handleExpiredJwt(ExpiredJwtException ex) {
+        logger.warn("JWT expired at {}", ex.getClaims() != null ?
+                ex.getClaims().getExpiration() : "unknown");
+        ApiResponse apiResponse = new ApiResponse();
+        apiResponse.setMessage("Session expired. Please sign in again.");
+        apiResponse.setSuccess(Boolean.FALSE);
+        apiResponse.setError(Map.of("code", "TOKEN_EXPIRED"));
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(apiResponse);
+    }
+
+    @ExceptionHandler(JwtException.class)
+    public ResponseEntity<ApiResponse> handleJwtException(JwtException ex) {
+        logger.warn("Invalid JWT: {}", ex.getMessage());
+        ApiResponse apiResponse = new ApiResponse();
+        apiResponse.setMessage("Invalid authentication token.");
+        apiResponse.setSuccess(Boolean.FALSE);
+        apiResponse.setError(Map.of("code", "INVALID_TOKEN"));
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(apiResponse);
     }
 }

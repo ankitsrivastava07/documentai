@@ -599,14 +599,14 @@
 <footer>© DocumentAI · Make every document make sense.</footer>
 <script>
     (() => {
-        // IMPORTANT: Replace this localhost URL with your deployed backend URL before publishing.
         const API_BASE_URL = window.location.origin;
-        ;
         const ANONYMOUS_TOKEN_ENDPOINT = `${API_BASE_URL}/api/auth/anonymous`;
         const UPLOAD_ENDPOINT = `${API_BASE_URL}/api/v1/documents`;
         const GET_DOCUMENT_ENDPOINT = id => `${API_BASE_URL}/api/v1/documents/${encodeURIComponent(id)}`;
+
         const form = window.document.getElementById("uploadForm");
         const fileInput = window.document.getElementById("fileInput");
+        const titleInput = window.document.getElementById("documentTitle");
         const uploadButton = window.document.getElementById("uploadButton");
         const statusElement = window.document.getElementById("status");
         const resultsCard = window.document.getElementById("resultsCard");
@@ -630,33 +630,65 @@
         }
 
         async function getAnonymousToken(forceRefresh = false) {
+            if (forceRefresh) {
+                localStorage.removeItem("documentaiAnonymousToken");
+            }
             let token = localStorage.getItem("documentaiAnonymousToken");
             if (token && !forceRefresh) return token;
+
             const response = await fetch(ANONYMOUS_TOKEN_ENDPOINT, {
                 method: "GET",
                 headers: {"Accept": "application/json"}
             });
             const payload = await readJsonResponse(response);
-            if (!response.ok) throw new Error(payload.message || payload.error || `Anonymous token API failed with HTTP ${response.status}`);
+            if (!response.ok) {
+                throw new Error(payload.message || payload.error || `Anonymous token API failed with HTTP ${response.status}`);
+            }
             token = payload.token || (payload.data && payload.data.token);
-            if (!token) throw new Error("Anonymous token API response did not contain a token.");
+            if (!token) {
+                throw new Error("Anonymous token API response did not contain a token.");
+            }
             localStorage.setItem("documentaiAnonymousToken", token);
             return token;
         }
 
-        async function authorizedFetch(url, options = {}) {
+        async function authorizedFetch(url, options = {}, buildBody = null) {
             let token = await getAnonymousToken();
+            const body = buildBody ? buildBody() : options.body;
+
             let response = await fetch(url, {
                 ...options,
-                headers: {...(options.headers || {}), Authorization: `Bearer ${token}`, Accept: "application/json"}
+                body,
+                headers: {
+                    ...(options.headers || {}),
+                    Authorization: `Bearer ${token}`,
+                    Accept: "application/json"
+                }
             });
+
             if (response.status === 401 || response.status === 403) {
+                const errPayload = await readJsonResponse(response.clone());
+                const code = errPayload?.error?.code || errPayload?.errorCode;
+                showStatus(
+                    code === "TOKEN_EXPIRED"
+                        ? "Session expired. Refreshing token and retrying…"
+                        : "Authentication refreshed. Retrying request…",
+                    "error"
+                );
+
                 token = await getAnonymousToken(true);
+                const retryBody = buildBody ? buildBody() : options.body;
                 response = await fetch(url, {
                     ...options,
-                    headers: {...(options.headers || {}), Authorization: `Bearer ${token}`, Accept: "application/json"}
+                    body: retryBody,
+                    headers: {
+                        ...(options.headers || {}),
+                        Authorization: `Bearer ${token}`,
+                        Accept: "application/json"
+                    }
                 });
             }
+
             return response;
         }
 
@@ -667,12 +699,13 @@
             extractedTextElement.textContent = docData.originalText || docData.extractedText || "No extracted text returned.";
             keyPointsElement.replaceChildren();
             const points = docData.keyPoints;
-            if (Array.isArray(points) && points.length) points.forEach(point => {
-                const li = window.document.createElement("li");
-                li.textContent = typeof point === "string" ? point : JSON.stringify(point);
-                keyPointsElement.appendChild(li);
-            });
-            else {
+            if (Array.isArray(points) && points.length) {
+                points.forEach(point => {
+                    const li = window.document.createElement("li");
+                    li.textContent = typeof point === "string" ? point : JSON.stringify(point);
+                    keyPointsElement.appendChild(li);
+                });
+            } else {
                 const li = window.document.createElement("li");
                 li.textContent = "No key points returned.";
                 keyPointsElement.appendChild(li);
@@ -680,11 +713,14 @@
         }
 
         async function pollDocument(documentId) {
-            const maxAttempts = 80, delayMs = 3000;
+            const maxAttempts = 80;
+            const delayMs = 3000;
             for (let attempt = 1; attempt <= maxAttempts; attempt++) {
                 const response = await authorizedFetch(GET_DOCUMENT_ENDPOINT(documentId));
                 const docData = await readJsonResponse(response);
-                if (!response.ok) throw new Error(docData.message || docData.error || `Get document API failed with HTTP ${response.status}`);
+                if (!response.ok) {
+                    throw new Error(docData.message || docData.error || `Get document API failed with HTTP ${response.status}`);
+                }
                 const docStatus = String(docData.status || "").toUpperCase();
                 showStatus(`Document status: ${docStatus || "PROCESSING"}\nChecking result (${attempt}/${maxAttempts})…`);
                 if (["COMPLETED", "COMPLETE", "SUCCESS"].includes(docStatus)) {
@@ -701,7 +737,10 @@
             showStatus("Processing is taking longer than expected. Document ID: " + documentId + ". Please try again later.", "error");
         }
 
-        getAnonymousToken().then(() => showStatus("Ready. Choose a document to get started.", "success")).catch(error => showStatus("Could not connect: " + error.message, "error"));
+        getAnonymousToken()
+            .then(() => showStatus("Ready. Choose a document to get started.", "success"))
+            .catch(error => showStatus("Could not connect: " + error.message, "error"));
+
         form.addEventListener("submit", async event => {
             event.preventDefault();
             const file = fileInput.files && fileInput.files[0];
@@ -709,18 +748,31 @@
                 showStatus("Please choose a file first.", "error");
                 return;
             }
+
             uploadButton.disabled = true;
             uploadButton.textContent = "Uploading and analyzing…";
             resultsCard.hidden = true;
             showStatus("Uploading your document…");
+
             try {
-                const formData = new FormData();
-                formData.append("file", file);
-                const response = await authorizedFetch(UPLOAD_ENDPOINT, {method: "POST", body: formData});
+                const buildUploadForm = () => {
+                    const formData = new FormData();
+                    formData.append("file", file);
+                    if (titleInput && titleInput.value.trim()) {
+                        formData.append("title", titleInput.value.trim());
+                    }
+                    return formData;
+                };
+
+                const response = await authorizedFetch(UPLOAD_ENDPOINT, {method: "POST"}, buildUploadForm);
                 const uploadResponse = await readJsonResponse(response);
-                if (!response.ok || uploadResponse.success === false) throw new Error(uploadResponse.message || uploadResponse.error || `Upload failed with HTTP ${response.status}`);
+                if (!response.ok || uploadResponse.success === false) {
+                    throw new Error(uploadResponse.message || uploadResponse.error || `Upload failed with HTTP ${response.status}`);
+                }
                 const documentId = uploadResponse.data && uploadResponse.data.id;
-                if (!documentId) throw new Error("Upload succeeded but backend response did not include data.id.");
+                if (!documentId) {
+                    throw new Error("Upload succeeded but backend response did not include data.id.");
+                }
                 showStatus("Upload successful. AI is now analyzing your document…", "success");
                 await pollDocument(documentId);
             } catch (error) {

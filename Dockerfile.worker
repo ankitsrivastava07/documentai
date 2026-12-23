@@ -1,0 +1,15 @@
+# Dedicated SQS-triggered Lambda image. Keep Dockerfile unchanged for the HTTP API Lambda.
+FROM maven:3.9-eclipse-temurin-17 AS build
+WORKDIR /build
+COPY pom.xml .
+COPY src ./src
+RUN mvn -B -DskipTests package dependency:copy-dependencies -DoutputDirectory=target/dependency
+
+FROM eclipse-temurin:17-jre
+WORKDIR /app
+COPY --from=build /build/target/classes ./classes
+COPY --from=build /build/target/dependency ./lib
+
+# AWS Lambda Java Runtime Interface Client starts the configured handler.
+ENTRYPOINT ["java", "-cp", "/app/classes:/app/lib/*", "com.amazonaws.services.lambda.runtime.api.client.AWSLambda"]
+CMD ["com.documentai.lambda.DocumentSqsLambdaHandler"]

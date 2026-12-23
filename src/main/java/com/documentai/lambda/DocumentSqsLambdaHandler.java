@@ -4,7 +4,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.amazonaws.services.lambda.runtime.events.SQSEvent;
 import com.amazonaws.services.lambda.runtime.events.SQSBatchResponse;
-import com.documentai.DocumentaiApplication;
+import com.documentai.DocumentaiWorkerApplication;
 import com.documentai.service.DocumentProcessingService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -22,8 +22,9 @@ public class DocumentSqsLambdaHandler implements RequestHandler<SQSEvent, SQSBat
     private static final Logger log = LoggerFactory.getLogger(DocumentSqsLambdaHandler.class);
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
     private static final ConfigurableApplicationContext APPLICATION_CONTEXT =
-            new SpringApplicationBuilder(DocumentaiApplication.class)
+            new SpringApplicationBuilder(DocumentaiWorkerApplication.class)
                     .web(WebApplicationType.NONE)
+                    .logStartupInfo(false)
                     .run();
     private final DocumentProcessingService processingService =
             APPLICATION_CONTEXT.getBean(DocumentProcessingService.class);

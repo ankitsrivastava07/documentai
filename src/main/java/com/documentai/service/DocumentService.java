@@ -146,18 +146,14 @@ public class DocumentService {
 
             metadata = metadataRepository.save(metadata);
 
-            String queueMessage = "{\\"documentId\\":\\""
-                    + documentId + "\\"}";
-
+            String queueMessage = documentId;
             sqsClient.sendMessage(SendMessageRequest.builder()
                     .queueUrl(queueUrl)
                     .messageBody(queueMessage)
                     .build());
 
             log.info("Queued document {} for asynchronous processing in SQS", documentId);
-
             ApiResponse apiResponse = new ApiResponse();
-
             apiResponse.setMessage("Successfully uploaded file");
             apiResponse.setSuccess(Boolean.TRUE);
             apiResponse.setData(metadata);

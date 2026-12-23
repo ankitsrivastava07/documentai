@@ -1,4 +1,3 @@
-
 FROM public.ecr.aws/awsguru/aws-lambda-adapter:0.9.1 AS adapter
 
 FROM eclipse-temurin:21-jre

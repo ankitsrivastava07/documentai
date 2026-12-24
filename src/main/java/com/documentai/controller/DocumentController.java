@@ -34,15 +34,16 @@ public class DocumentController {
     public ResponseEntity<DocumentDto> getDocumentById(@PathVariable String id,
                                                        HttpServletRequest request) {
         DocumentDto documentDto = documentService
-                .findDocumentById(id);
+                .findDocumentById(id, request);
         return new ResponseEntity<>(documentDto, HttpStatus.ACCEPTED);
     }
 
     @GetMapping
     public ResponseEntity<List<DocumentDto>> getAllDocuments(
             @RequestParam(defaultValue = "0") int offset,
-            @RequestParam(defaultValue = "10") int limit) {
-        List<DocumentDto> documents = documentService.getAllDocuments(offset, limit);
+            @RequestParam(defaultValue = "10") int limit,
+            HttpServletRequest request) {
+        List<DocumentDto> documents = documentService.getAllDocuments(offset, limit, request);
         return ResponseEntity.ok(documents);
     }
 }

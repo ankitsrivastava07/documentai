@@ -1,3 +1,4 @@
+
 package com.documentai.dto;
 
 import com.documentai.entity.DocumentStatus;
@@ -18,8 +19,12 @@ public class DocumentDto {
     public DocumentDto() {
     }
 
-    public DocumentDto(String id, String title, String originalText,
-                       String summary, Instant createdAt) {
+    public DocumentDto(
+            String id,
+            String title,
+            String originalText,
+            String summary,
+            Instant createdAt) {
         this.id = id;
         this.title = title;
         this.originalText = originalText;

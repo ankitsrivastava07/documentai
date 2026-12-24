@@ -14,4 +14,8 @@ public interface DocumentMetadataRepository extends MongoRepository<DocumentMeta
 
     Optional<DocumentMetadata> findFirstByTitleOrderByCreatedAtDesc(String title);
 
+    Optional<DocumentMetadata> findByIdAndUploadedBy(String id, String uploadedBy);
+
+    List<DocumentMetadata> findByUploadedByOrderByCreatedAtDesc(String uploadedBy);
+
 }

@@ -183,12 +183,13 @@ public class DocumentService {
         }
     }
 
-    public DocumentDto findDocumentById(String id) {
+    public DocumentDto findDocumentById(String id, HttpServletRequest request) {
+        String ownerId = resolveOwnerId(request);
         DocumentDto documentDto = new DocumentDto();
         DocumentMetadata documentMetadata = metadataRepository
-                .findById(id)
+                .findByIdAndUploadedBy(id, ownerId)
                 .orElseThrow(() ->
-                        new DocumentNotFoundException("No document found with id: " + id));
+                        new DocumentNotFoundException("Document not found"));
 
         documentDto.setOriginalText(documentMetadata.getOriginalText());
         documentDto.setKeyPoints(documentMetadata.getKeyPoints());
@@ -200,23 +201,65 @@ public class DocumentService {
         return documentDto;
     }
 
-    public List<DocumentDto> getAllDocuments(int offset, int limit) {
-        Pageable pageable = PageRequest.of(offset / limit, limit);
-        return metadataRepository.findAll(pageable)
-                .getContent()
+    public List<DocumentDto> getAllDocuments(
+            int offset,
+            int limit,
+            HttpServletRequest request) {
+
+        if (limit < 1 || limit > 100 || offset < 0) {
+            throw new IllegalArgumentException(
+                    "offset must be non-negative and limit must be between 1 and 100");
+        }
+
+        String ownerId = resolveOwnerId(request);
+
+        return metadataRepository.findByUploadedByOrderByCreatedAtDesc(ownerId)
                 .stream()
+                .skip(offset)
+                .limit(limit)
                 .map(e -> {
                     DocumentDto documentDto = new DocumentDto();
+
                     documentDto.setId(e.getId());
                     documentDto.setSummary(e.getSummary());
+
                     String title = e.getTitle();
                     String documentTitle = (title == null || title.isBlank())
                             ? e.getFileName()
                             : title;
+
                     documentDto.setTitle(documentTitle);
                     documentDto.setCreatedAt(e.getCreatedAt());
+
                     return documentDto;
                 })
                 .toList();
+    }
+
+
+    private String resolveOwnerId(HttpServletRequest request) {
+        String authHeader = request.getHeader("Authorization");
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            throw new IllegalArgumentException("Valid Bearer token is required");
+        }
+
+        String token = authHeader.substring(7);
+        if (jwtService.isAnonymousToken(token)) {
+            String anonymousId = jwtService.extractUsername(token);
+            if (anonymousId == null || anonymousId.isBlank()) {
+                throw new IllegalArgumentException("Token identity is missing");
+            }
+            return anonymousId;
+        }
+
+        String userId = jwtService.extractClaim(token, claims ->
+                claims.get("userId", String.class));
+        if (userId == null || userId.isBlank()) {
+            userId = jwtService.extractUsername(token);
+        }
+        if (userId == null || userId.isBlank()) {
+            throw new IllegalArgumentException("Token identity is missing");
+        }
+        return userId;
     }
 }

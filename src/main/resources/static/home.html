@@ -770,9 +770,7 @@
                     return;
                 } else if (["FAILED", "ERROR"].includes(docStatus)) {
                     showStatus(
-                        "Document processing failed: " +
-                        (docData.errorMessage || "Unknown processing error"),
-                        "error"
+                        "We couldn’t process this document: Please try again or upload a different file "
                     );
 
                     return;

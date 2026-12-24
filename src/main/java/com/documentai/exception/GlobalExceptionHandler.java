@@ -61,9 +61,9 @@ public class GlobalExceptionHandler {
     public ResponseEntity<?> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException ex) {
         ApiResponse apiResponse = new ApiResponse();
         Map<String, Object> errors = new HashMap<>();
-        apiResponse.setMessage("Validation Failed");
+        apiResponse.setMessage("Upload failed");
         apiResponse.setSuccess(Boolean.FALSE);
-        String msg = ex.getMessage() + " size allowed is " + maxFileSize;
+        String msg = "Your file is too large. Please upload a document smaller than ${maxFileSize} MB.";
         errors.put("error", msg);
         apiResponse.setError(List.of(errors));
 

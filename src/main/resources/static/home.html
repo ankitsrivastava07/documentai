@@ -3,840 +3,443 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description"
-          content="Turn PDFs and images into clear summaries, key points, and extracted text with DocumentAI.">
     <title>DocumentAI — Make every document make sense</title>
+
     <style>
-        :root {
-            --ink: #14213d;
-            --muted: #65718a;
-            --blue: #5146e5;
-            --blue2: #766cf6;
-            --line: #e4e8f2;
-            --bg: #f7f8fc;
-            --green: #087443;
-            --red: #b42318
-        }
-
         * {
-            box-sizing: border-box
-        }
-
-        html {
-            scroll-behavior: smooth
+            box-sizing: border-box;
         }
 
         body {
             margin: 0;
-            background: var(--bg);
-            color: var(--ink);
-            font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif
-        }
-
-        .wrap {
-            width: min(1100px, calc(100% - 36px));
-            margin: auto
+            font-family: Arial, sans-serif;
+            background: #f8fafc;
+            color: #172033;
         }
 
         header {
-            height: 76px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            border-bottom: 1px solid var(--line)
-        }
-
-        .brand {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-weight: 850;
-            font-size: 1.25rem;
-            letter-spacing: -.04em
-        }
-
-        .logo {
-            display: grid;
-            place-items: center;
-            width: 36px;
-            height: 36px;
-            border-radius: 11px;
-            background: linear-gradient(135deg, var(--blue), var(--blue2));
-            color: white;
-            font-size: 18px
-        }
-
-        .navtag {
-            font-size: .85rem;
-            color: #5d6680;
-            background: #fff;
-            border: 1px solid var(--line);
-            padding: 8px 13px;
-            border-radius: 30px
+            padding: 20px 8%;
+            background: white;
+            border-bottom: 1px solid #e5e7eb;
+            font-weight: bold;
+            font-size: 20px;
         }
 
         .hero {
-            display: grid;
-            grid-template-columns:1.1fr .9fr;
-            gap: 40px;
-            align-items: center;
-            padding: 64px 0 42px
-        }
-
-        .eyebrow {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            color: var(--blue);
-            font-weight: 750;
-            font-size: .82rem;
-            letter-spacing: .06em;
-            text-transform: uppercase
-        }
-
-        .dot {
-            width: 7px;
-            height: 7px;
-            background: #6c63f5;
-            border-radius: 50%
-        }
-
-        h1 {
-            font-size: clamp(2.5rem, 5.6vw, 4.4rem);
-            line-height: 1.04;
-            letter-spacing: -.06em;
-            margin: 16px 0 18px;
-            max-width: 680px
-        }
-
-        .gradient {
-            color: var(--blue)
-        }
-
-        .lead {
-            font-size: 1.1rem;
-            line-height: 1.7;
-            color: var(--muted);
-            max-width: 560px;
-            margin: 0 0 25px
-        }
-
-        .trust {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 16px;
-            color: #59647b;
-            font-size: .88rem
-        }
-
-        .trust span {
-            display: flex;
-            gap: 7px;
-            align-items: center
-        }
-
-        .check {
-            color: #14804a;
-            font-weight: 900
-        }
-
-        .preview {
-            background: white;
-            border: 1px solid var(--line);
-            border-radius: 23px;
-            padding: 22px;
-            box-shadow: 0 22px 65px rgba(43, 49, 95, .10);
-            transform: rotate(1deg)
-        }
-
-        .preview-top {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border-bottom: 1px solid var(--line);
-            padding-bottom: 15px
-        }
-
-        .file-chip {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-weight: 700
-        }
-
-        .pdf-icon {
-            width: 37px;
-            height: 42px;
-            border-radius: 9px;
-            background: #fff0f0;
-            color: #d34b54;
-            display: grid;
-            place-items: center;
-            font-size: .72rem;
-            font-weight: 900
-        }
-
-        .small {
-            font-size: .78rem;
-            color: var(--muted)
-        }
-
-        .preview h3 {
-            font-size: 1rem;
-            margin: 19px 0 9px
-        }
-
-        .line {
-            height: 8px;
-            background: #edf0f7;
-            border-radius: 20px;
-            margin: 9px 0
-        }
-
-        .line.w85 {
-            width: 85%
-        }
-
-        .line.w95 {
-            width: 95%
-        }
-
-        .line.w72 {
-            width: 72%
-        }
-
-        .point {
-            display: flex;
-            gap: 9px;
-            margin: 13px 0;
-            color: #4d5871;
-            font-size: .84rem;
-            line-height: 1.5
-        }
-
-        .point b {
-            color: var(--blue)
-        }
-
-        .result-badge {
-            background: #edebff;
-            color: var(--blue);
-            padding: 6px 9px;
-            border-radius: 8px;
-            font-size: .75rem;
-            font-weight: 750
-        }
-
-        section.upload-area {
-            padding: 12px 0 56px
-        }
-
-        .upload-card {
-            background: white;
-            border: 1px solid var(--line);
-            border-radius: 22px;
-            padding: clamp(20px, 4vw, 34px);
-            box-shadow: 0 12px 36px rgba(32, 44, 80, .05)
-        }
-
-        .upload-head {
-            display: flex;
-            justify-content: space-between;
-            gap: 18px;
-            align-items: flex-start
-        }
-
-        .upload-head h2 {
-            margin: 0 0 8px;
-            font-size: 1.5rem;
-            letter-spacing: -.04em
-        }
-
-        .upload-head p {
-            margin: 0;
-            color: var(--muted);
-            line-height: 1.5
-        }
-
-        .free-pill {
-            white-space: nowrap;
-            border-radius: 30px;
-            background: #eefaf3;
-            color: #147447;
-            font-size: .8rem;
-            font-weight: 750;
-            padding: 8px 12px
-        }
-
-        .dropzone {
-            margin-top: 25px;
-            border: 1.5px dashed #c8cde2;
-            border-radius: 16px;
-            background: #fafbff;
-            padding: 28px 18px;
             text-align: center;
-            transition: .2s
+            padding: 50px 20px 30px;
         }
 
-        .dropzone:hover {
-            border-color: var(--blue);
-            background: #f6f5ff
+        .hero h1 {
+            font-size: 36px;
+            margin-bottom: 12px;
         }
 
-        .upload-icon {
-            width: 48px;
-            height: 48px;
-            border-radius: 15px;
-            background: #eeedff;
-            color: var(--blue);
-            display: grid;
-            place-items: center;
-            font-size: 25px;
-            margin: 0 auto 12px
+        .hero p {
+            color: #64748b;
+            line-height: 1.6;
         }
 
-        .dropzone h3 {
-            margin: 0 0 7px;
-            font-size: 1.05rem
+        .container {
+            max-width: 750px;
+            margin: 25px auto;
+            padding: 25px;
         }
 
-        .dropzone p {
-            margin: 0;
-            color: var(--muted);
-            font-size: .88rem
-        }
-
-        .file-input {
-            display: block;
-            width: min(460px, 100%);
-            margin: 17px auto 0;
-            padding: 12px;
+        .card {
             background: white;
-            border: 1px solid var(--line);
-            border-radius: 10px;
-            color: #4c5870
+            padding: 28px;
+            border-radius: 16px;
+            border: 1px solid #e5e7eb;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+            margin-bottom: 25px;
         }
 
-        .title-row {
-            margin-top: 18px;
-            display: flex;
-            gap: 12px
+        h2 {
+            margin-top: 0;
+            font-size: 22px;
         }
 
-        .title-row input {
-            flex: 1;
-            min-width: 0;
-            padding: 13px 14px;
-            border: 1px solid var(--line);
-            border-radius: 11px;
-            font: inherit;
-            outline: none
+        .subtitle {
+            color: #64748b;
+            font-size: 14px;
         }
 
-        .title-row input:focus {
-            border-color: var(--blue);
-            box-shadow: 0 0 0 3px #5146e51a
-        }
-
-        .primary {
+        input[type="file"] {
             display: block;
             width: 100%;
-            margin-top: 14px;
-            padding: 15px 20px;
-            background: linear-gradient(135deg, var(--blue), #6d62f1);
+            padding: 15px;
+            border: 1px dashed #94a3b8;
+            border-radius: 10px;
+            margin: 20px 0;
+            background: #f8fafc;
+        }
+
+        button {
+            width: 100%;
+            padding: 15px;
+            background: #4f46e5;
             color: white;
-            border: 0;
-            border-radius: 12px;
-            font: inherit;
-            font-weight: 800;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
             cursor: pointer;
-            box-shadow: 0 7px 18px #5146e526
         }
 
-        .primary:hover {
-            filter: brightness(1.04)
+        button:hover {
+            background: #4338ca;
         }
 
-        .primary:disabled {
-            opacity: .6;
-            cursor: wait
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
         }
 
-        .status {
-            display: none;
-            margin-top: 16px;
-            padding: 14px 16px;
+        .upload-error {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 16px;
+            margin-top: 18px;
+            background: #fff7ed;
+            border: 1px solid #fed7aa;
             border-radius: 12px;
-            background: #f0f3fa;
-            color: #4e5b75;
-            white-space: pre-wrap;
-            overflow-wrap: anywhere;
-            line-height: 1.5
+            color: #9a3412;
         }
 
-        .status.visible {
-            display: block
+        .upload-error strong {
+            display: block;
+            margin-bottom: 5px;
         }
 
-        .status.success {
-            background: #ecfdf3;
-            color: var(--green)
-        }
-
-        .status.error {
-            background: #fff1f0;
-            color: var(--red)
-        }
-
-        .results {
-            margin-top: 22px;
-            border: 1px solid var(--line);
-            border-radius: 16px;
-            padding: 22px;
-            background: #fff
-        }
-
-        .results[hidden] {
-            display: none
-        }
-
-        .results h2 {
-            margin: 0 0 18px
-        }
-
-        .result-block {
-            padding: 18px 0;
-            border-top: 1px solid var(--line)
-        }
-
-        .result-block h3 {
-            margin: 0 0 10px;
-            font-size: 1rem
-        }
-
-        .result-text {
-            white-space: pre-wrap;
-            line-height: 1.75;
-            overflow-wrap: anywhere;
-            color: #424e67
-        }
-
-        .results ul {
-            padding-left: 22px;
-            line-height: 1.7;
-            color: #424e67
-        }
-
-        .features {
-            display: grid;
-            grid-template-columns:repeat(3, 1fr);
-            gap: 16px;
-            padding: 0 0 55px
-        }
-
-        .feature {
-            background: white;
-            border: 1px solid var(--line);
-            border-radius: 16px;
-            padding: 20px
-        }
-
-        .feature-icon {
-            font-size: 1.4rem
-        }
-
-        .feature h3 {
-            margin: 12px 0 7px;
-            font-size: 1rem
-        }
-
-        .feature p {
+        .upload-error p {
             margin: 0;
-            color: var(--muted);
-            font-size: .9rem;
-            line-height: 1.6
+            font-size: 14px;
+            line-height: 1.5;
         }
 
-        .privacy {
-            font-size: .82rem;
-            line-height: 1.6;
-            color: #7a8499;
+        .upload-success {
+            padding: 15px;
+            margin-top: 18px;
+            background: #ecfdf5;
+            border: 1px solid #a7f3d0;
+            border-radius: 10px;
+            color: #065f46;
+        }
+
+        .loading {
+            padding: 15px;
+            margin-top: 18px;
+            color: #4338ca;
             text-align: center;
-            padding: 0 0 24px
+        }
+
+        .result-section {
+            margin-top: 25px;
+        }
+
+        .result-section h3 {
+            color: #4f46e5;
+        }
+
+        .result-section p {
+            line-height: 1.7;
+            white-space: pre-wrap;
+        }
+
+        .result-section ul {
+            padding-left: 22px;
+            line-height: 1.8;
+        }
+
+        .hidden {
+            display: none !important;
         }
 
         footer {
-            border-top: 1px solid var(--line);
-            padding: 22px 0;
-            color: #7a8499;
-            font-size: .82rem;
-            text-align: center
+            text-align: center;
+            padding: 30px 15px;
+            color: #64748b;
+            font-size: 13px;
         }
 
-        @media (max-width: 760px) {
-            .hero {
-                grid-template-columns:1fr;
-                gap: 25px;
-                padding: 43px 0 30px
+        @media (max-width: 600px) {
+            .hero h1 {
+                font-size: 28px;
             }
 
-            .preview {
-                max-width: 520px;
-                margin: auto;
-                transform: none
+            .container {
+                padding: 15px;
             }
 
-            .features {
-                grid-template-columns:1fr
-            }
-
-            .upload-head {
-                flex-direction: column
-            }
-
-            .title-row {
-                flex-direction: column
-            }
-
-            .navtag {
-                font-size: .75rem
-            }
-
-            h1 {
-                font-size: clamp(2.5rem, 12vw, 3.6rem)
+            .card {
+                padding: 20px;
             }
         }
     </style>
 </head>
+
 <body>
-<header class="wrap">
-    <div class="brand"><span class="logo">✦</span>DocumentAI</div>
-    <div class="navtag">AI document assistant</div>
+
+<header>
+    ✦ DocumentAI
+    <div style="font-size:12px;color:#64748b;font-weight:normal;margin-top:5px">
+        AI document assistant
+    </div>
 </header>
-<main class="wrap">
-    <section class="hero">
-        <div>
-            <div class="eyebrow"><span class="dot"></span> Read less. Understand more.</div>
-            <h1>Make every document <span class="gradient">make sense.</span></h1>
-            <p class="lead">Turn long PDFs and images into clear summaries, important key points, and extracted text—in
-                minutes, not hours.</p>
-            <div class="trust"><span><b class="check">✓</b> Try it without signing up</span><span><b class="check">✓</b> Simple, clear insights</span>
+
+<section class="hero">
+    <h1>Read less. Understand more.</h1>
+    <p>
+        Make every document make sense.<br>
+        Turn long PDFs and images into clear summaries,
+        important key points, and extracted text.
+    </p>
+    <p>✓ Try it without signing up &nbsp; ✓ Simple, clear insights</p>
+</section>
+
+<main class="container">
+
+    <section class="card">
+        <h2>Try DocumentAI for free</h2>
+        <p class="subtitle">
+            Upload a document and let AI do the reading for you.
+            No account needed to try.
+        </p>
+
+        <form id="uploadForm">
+            <label for="fileInput"><strong>Choose your document</strong></label>
+
+            <p class="subtitle">
+                PDF, text files, or common image formats · Maximum 5 MB
+            </p>
+
+            <input
+                    type="file"
+                    id="fileInput"
+                    accept=".pdf,.txt,.png,.jpg,.jpeg,.webp"
+                    required
+            >
+
+            <button type="submit" id="uploadButton">
+                Upload &amp; generate insights →
+            </button>
+        </form>
+
+        <div id="errorBox" class="upload-error hidden" role="alert">
+            <span>⚠️</span>
+            <div>
+                <strong>Upload failed</strong>
+                <p id="errorMessage"></p>
             </div>
         </div>
-        <div class="preview" aria-label="Example of document summary">
-            <div class="preview-top">
-                <div class="file-chip">
-                    <div class="pdf-icon">PDF</div>
-                    <div>Study notes.pdf
-                        <div class="small">AI document insights</div>
-                    </div>
-                </div>
-                <span class="result-badge">Example result</span></div>
-            <h3>Quick summary</h3>
-            <div class="line w95"></div>
-            <div class="line w85"></div>
-            <div class="line w72"></div>
-            <h3>Key takeaways</h3>
-            <div class="point"><b>01</b><span>Understand the main idea without reading every page.</span></div>
-            <div class="point"><b>02</b><span>Find important concepts and details quickly.</span></div>
-            <div class="point"><b>03</b><span>Get a clear starting point for study or work.</span></div>
-            <div class="small" style="margin-top:16px">Illustrative preview · Your actual results depend on the
-                document
-            </div>
+
+        <div id="successBox" class="upload-success hidden"></div>
+
+        <div id="loadingBox" class="loading hidden">
+            Processing your document. Please wait...
         </div>
     </section>
-    <section class="upload-area" id="try-it">
-        <div class="upload-card">
-            <div class="upload-head">
-                <div><h2>Try DocumentAI for free</h2>
-                    <p>Upload a document and let AI do the reading for you.</p></div>
-                <div class="free-pill">No account needed to try</div>
-            </div>
-            <form id="uploadForm">
-                <div class="dropzone">
-                    <div class="upload-icon">↑</div>
-                    <h3>Choose your document</h3>
-                    <p>PDF, text files, or common image formats</p><input class="file-input" id="fileInput" name="file"
-                                                                          type="file"
-                                                                          accept=".pdf,.txt,.md,.png,.jpg,.jpeg,.webp,.bmp"
-                                                                          required></div>
-                <div class="title-row"><input id="documentTitle" name="title" type="text"
-                                              placeholder="Document name (optional)"></div>
-                <button class="primary" id="uploadButton" type="submit">Upload &amp; generate insights →</button>
-            </form>
-            <div id="status" class="status visible" role="status">Connecting to DocumentAI…</div>
-            <section id="resultsCard" class="results" hidden><h2 id="resultTitle">Your document insights</h2>
-                <div class="result-block"><h3>Summary</h3>
-                    <div id="summary" class="result-text">Waiting for result…</div>
-                </div>
-                <div class="result-block"><h3>Key points</h3>
-                    <ul id="keyPoints">
-                        <li>Key takeaways will appear here.</li>
-                    </ul>
-                </div>
-                <div class="result-block"><h3>Extracted text</h3>
-                    <div id="extractedText" class="result-text">Extracted text will appear here.</div>
-                </div>
-            </section>
+
+    <section id="resultsCard" class="card hidden">
+        <h2>Your document insights</h2>
+
+        <div class="result-section">
+            <h3>Summary</h3>
+            <p id="summaryResult">Waiting for result...</p>
+        </div>
+
+        <div class="result-section">
+            <h3>Key points</h3>
+            <ul id="keyPointsResult"></ul>
+        </div>
+
+        <div class="result-section">
+            <h3>Extracted text</h3>
+            <p id="textResult">Waiting for extracted text...</p>
         </div>
     </section>
-    <section class="features">
-        <div class="feature">
-            <div class="feature-icon">✧</div>
-            <h3>Quick summaries</h3>
-            <p>Get the main ideas from long documents in a more readable format.</p></div>
-        <div class="feature">
-            <div class="feature-icon">☷</div>
-            <h3>Key points at a glance</h3>
-            <p>Pull out useful takeaways, concepts, and details to revisit.</p></div>
-        <div class="feature">
-            <div class="feature-icon">⌕</div>
-            <h3>Text extraction</h3>
-            <p>View extracted content from supported PDFs, images, and text files.</p></div>
-    </section>
-    <p class="privacy">Please don’t upload confidential, sensitive, or personal documents. Files are sent to the
-        DocumentAI service for processing.</p></main>
-<footer>© DocumentAI · Make every document make sense.</footer>
+
+</main>
+
+<footer>
+    Please don't upload confidential, sensitive, or personal documents.
+    Files are sent to the DocumentAI service for processing.
+    <br><br>
+    © DocumentAI · Make every document make sense.
+</footer>
+
 <script>
-    (() => {
-        const API_BASE_URL = window.location.origin;
-        const ANONYMOUS_TOKEN_ENDPOINT = `${API_BASE_URL}/api/auth/anonymous`;
-        const UPLOAD_ENDPOINT = `${API_BASE_URL}/api/v1/documents`;
-        const GET_DOCUMENT_ENDPOINT = id => `${API_BASE_URL}/api/v1/documents/${encodeURIComponent(id)}`;
+    const API_URL =
+        "https://aaphfk7ueimk337zyptzz6q4i40guwoh.lambda-url.ap-south-1.on.aws";
 
-        const form = window.document.getElementById("uploadForm");
-        const fileInput = window.document.getElementById("fileInput");
-        const titleInput = window.document.getElementById("documentTitle");
-        const uploadButton = window.document.getElementById("uploadButton");
-        const statusElement = window.document.getElementById("status");
-        const resultsCard = window.document.getElementById("resultsCard");
-        const resultTitle = window.document.getElementById("resultTitle");
-        const summaryElement = window.document.getElementById("summary");
-        const keyPointsElement = window.document.getElementById("keyPoints");
-        const extractedTextElement = window.document.getElementById("extractedText");
+    const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
-        function showStatus(message, type = "") {
-            statusElement.textContent = message;
-            statusElement.className = "status visible" + (type ? " " + type : "");
+    const uploadForm = document.getElementById("uploadForm");
+    const fileInput = document.getElementById("fileInput");
+    const uploadButton = document.getElementById("uploadButton");
+
+    const errorBox = document.getElementById("errorBox");
+    const errorMessage = document.getElementById("errorMessage");
+
+    const successBox = document.getElementById("successBox");
+    const loadingBox = document.getElementById("loadingBox");
+    const resultsCard = document.getElementById("resultsCard");
+
+    function showError(message) {
+        errorMessage.textContent = message;
+        errorBox.classList.remove("hidden");
+        successBox.classList.add("hidden");
+    }
+
+    function clearMessages() {
+        errorBox.classList.add("hidden");
+        successBox.classList.add("hidden");
+    }
+
+    uploadForm.addEventListener("submit", async function (event) {
+        event.preventDefault();
+
+        clearMessages();
+
+        const file = fileInput.files[0];
+
+        if (!file) {
+            showError("Please choose a document to upload.");
+            return;
         }
 
-        async function readJsonResponse(response) {
-            const text = await response.text();
-            try {
-                return text ? JSON.parse(text) : {};
-            } catch {
-                return {message: text};
-            }
+        if (file.size > MAX_FILE_SIZE) {
+            showError(
+                "Your file is too large. Please upload a document smaller than 5 MB."
+            );
+            return;
         }
 
-        async function getAnonymousToken(forceRefresh = false) {
-            if (forceRefresh) {
-                localStorage.removeItem("documentaiAnonymousToken");
-            }
-            let token = localStorage.getItem("documentaiAnonymousToken");
-            if (token && !forceRefresh) return token;
+        const formData = new FormData();
+        formData.append("file", file);
 
-            const response = await fetch(ANONYMOUS_TOKEN_ENDPOINT, {
-                method: "GET",
-                headers: {"Accept": "application/json"}
-            });
-            const payload = await readJsonResponse(response);
-            if (!response.ok) {
-                throw new Error(payload.message || payload.error || `Anonymous token API failed with HTTP ${response.status}`);
-            }
-            token = payload.token || (payload.data && payload.data.token);
-            if (!token) {
-                throw new Error("Anonymous token API response did not contain a token.");
-            }
-            localStorage.setItem("documentaiAnonymousToken", token);
-            return token;
-        }
+        uploadButton.disabled = true;
+        uploadButton.textContent = "Uploading...";
+        loadingBox.classList.remove("hidden");
 
-        async function authorizedFetch(url, options = {}, buildBody = null) {
-            let token = await getAnonymousToken();
-            const body = buildBody ? buildBody() : options.body;
-
-            let response = await fetch(url, {
-                ...options,
-                body,
+        try {
+            const response = await fetch(API_URL + "/api/v1/documents", {
+                method: "POST",
                 headers: {
-                    ...(options.headers || {}),
-                    Authorization: `Bearer ${token}`,
-                    Accept: "application/json"
-                }
+                    "Authorization": "Bearer " + getAnonymousToken()
+                },
+                body: formData
             });
 
-            if (response.status === 401 || response.status === 403) {
-                const errPayload = await readJsonResponse(response.clone());
-                const code = errPayload?.error?.code || errPayload?.errorCode;
-                showStatus(
-                    code === "TOKEN_EXPIRED"
-                        ? "Session expired. Refreshing token and retrying…"
-                        : "Authentication refreshed. Retrying request…",
-                    "error"
-                );
+            let responseData = {};
 
-                token = await getAnonymousToken(true);
-                const retryBody = buildBody ? buildBody() : options.body;
-                response = await fetch(url, {
-                    ...options,
-                    body: retryBody,
-                    headers: {
-                        ...(options.headers || {}),
-                        Authorization: `Bearer ${token}`,
-                        Accept: "application/json"
-                    }
-                });
+            try {
+                responseData = await response.json();
+            } catch (e) {
+                responseData = {};
             }
 
-            return response;
+            if (response.status === 413) {
+                showError(
+                    "Your file is too large. Please upload a document smaller than 5 MB."
+                );
+                return;
+            }
+
+            if (!response.ok) {
+                showError(
+                    responseData.message ||
+                    "We couldn't upload your document. Please try again."
+                );
+                return;
+            }
+
+            successBox.textContent =
+                "Your document was uploaded successfully. Processing has started.";
+
+            successBox.classList.remove("hidden");
+
+            const documentData = responseData.data || responseData;
+
+            if (documentData.id) {
+                await loadDocumentResults(documentData.id);
+            }
+
+        } catch (error) {
+            showError(
+                "Unable to connect to DocumentAI. Please check your internet connection and try again."
+            );
+        } finally {
+            loadingBox.classList.add("hidden");
+            uploadButton.disabled = false;
+            uploadButton.textContent = "Upload & generate insights →";
+        }
+    });
+
+    function getAnonymousToken() {
+        let token = localStorage.getItem("documentai_token");
+
+        if (!token) {
+            token = prompt(
+                "Please enter your anonymous access token provided by DocumentAI:"
+            );
         }
 
-        function renderDocument(docData) {
-            const summaryElement = document.getElementById("summary");
-            const keyPointsElement = document.getElementById("keyPoints");
-            const extractedTextElement = document.getElementById("extractedText");
+        return token || "";
+    }
 
-            summaryElement.textContent =
-                docData.summary || "No summary returned.";
+    async function loadDocumentResults(documentId) {
+        try {
+            const response = await fetch(
+                API_URL + "/api/v1/documents/" + encodeURIComponent(documentId),
+                {
+                    headers: {
+                        "Authorization": "Bearer " + getAnonymousToken()
+                    }
+                }
+            );
 
-            keyPointsElement.innerHTML = "";
+            if (!response.ok) {
+                return;
+            }
 
-            if (Array.isArray(docData.keyPoints) && docData.keyPoints.length > 0) {
-                docData.keyPoints.forEach(point => {
+            const responseData = await response.json();
+            const doc = responseData.data || responseData;
+
+            resultsCard.classList.remove("hidden");
+
+            document.getElementById("summaryResult").textContent =
+                doc.summary || "Your summary is being generated.";
+
+            document.getElementById("textResult").textContent =
+                doc.originalText || "Extracted text is being generated.";
+
+            const keyPointsElement =
+                document.getElementById("keyPointsResult");
+
+            keyPointsElement.replaceChildren();
+
+            if (Array.isArray(doc.keyPoints)) {
+                doc.keyPoints.forEach(function (point) {
                     const li = document.createElement("li");
                     li.textContent = point;
                     keyPointsElement.appendChild(li);
                 });
-            } else {
-                keyPointsElement.textContent = "No key points returned.";
             }
 
-            extractedTextElement.textContent =
-                docData.originalText || "No extracted text returned.";
+            if (!doc.keyPoints || doc.keyPoints.length === 0) {
+                const li = document.createElement("li");
+                li.textContent = "Key takeaways are being generated.";
+                keyPointsElement.appendChild(li);
+            }
+
+        } catch (error) {
+            console.error("Failed to load document results", error);
         }
-
-        async function pollDocument(documentId) {
-            const maxAttempts = 30;
-            const maxWaitMs = 180000;
-            const startTime = Date.now();
-
-            let delayMs = 2000;
-
-            for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-
-                if (Date.now() - startTime >= maxWaitMs) {
-                    showStatus(
-                        "Your document is taking longer than expected. Please try again later.",
-                        "error"
-                    );
-                    return;
-                }
-
-                const response = await authorizedFetch(
-                    GET_DOCUMENT_ENDPOINT(documentId)
-                );
-
-                const docData = await readJsonResponse(response);
-
-                if (!response.ok) {
-                    throw new Error(
-                        docData.message ||
-                        docData.error ||
-                        `Get document API failed with HTTP ${response.status}`
-                    );
-                }
-
-                const docStatus = String(
-                    docData.status || ""
-                ).toUpperCase();
-
-                if (docStatus === "PENDING") {
-                    showStatus(
-                        "Your document is queued for processing. Please wait..."
-                    );
-                } else if (docStatus === "SUMMARIZING") {
-                    showStatus(
-                        "AI is analyzing and summarizing your document..."
-                    );
-                } else if (["COMPLETED", "COMPLETE", "SUCCESS"].includes(docStatus)) {
-                    renderDocument(docData);
-
-                    showStatus(
-                        "Analysis complete! Your summary and key points are ready below.",
-                        "success"
-                    );
-
-                    return;
-                } else if (["FAILED", "ERROR"].includes(docStatus)) {
-                    showStatus(
-                        "We couldn’t process this document: Please try again or upload a different file "
-                    );
-
-                    return;
-                } else {
-                    showStatus(
-                        "Your document is being processed. Please wait..."
-                    );
-                }
-
-                await new Promise(resolve => setTimeout(resolve, delayMs));
-
-                delayMs = Math.min(delayMs + 2000, 10000);
-            }
-
-            showStatus(
-                "Document processing is taking longer than expected. Please try again later.",
-                "error"
-            );
-        }
-
-        getAnonymousToken()
-            .then(() => showStatus("Ready. Choose a document to get started.", "success"))
-            .catch(error => showStatus("Could not connect: " + error.message, "error"));
-
-        form.addEventListener("submit", async event => {
-            event.preventDefault();
-            const file = fileInput.files && fileInput.files[0];
-            if (!file) {
-                showStatus("Please choose a file first.", "error");
-                return;
-            }
-
-            uploadButton.disabled = true;
-            uploadButton.textContent = "Uploading and analyzing…";
-            resultsCard.hidden = false;
-            showStatus("Scanning your document…");
-
-            try {
-                const buildUploadForm = () => {
-                    const formData = new FormData();
-                    formData.append("file", file);
-                    if (titleInput && titleInput.value.trim()) {
-                        formData.append("title", titleInput.value.trim());
-                    }
-                    return formData;
-                };
-
-                const response = await authorizedFetch(UPLOAD_ENDPOINT, {method: "POST"}, buildUploadForm);
-                const uploadResponse = await readJsonResponse(response);
-                if (!response.ok || uploadResponse.success === false) {
-                    throw new Error(uploadResponse.message || uploadResponse.error || `Upload failed with HTTP ${response.status}`);
-                }
-                const documentId = uploadResponse.data && uploadResponse.data.id;
-                if (!documentId) {
-                    throw new Error("Upload succeeded but backend response did not include data.id.");
-                }
-                showStatus("Upload successful. AI is now analyzing your document…", "success");
-                await pollDocument(documentId);
-            } catch (error) {
-                showStatus("Error: " + error.message, "error");
-            } finally {
-                uploadButton.disabled = false;
-                uploadButton.textContent = "Upload & generate insights →";
-            }
-        });
-    })();
+    }
 </script>
+
 </body>
 </html>
